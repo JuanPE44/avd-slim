@@ -248,7 +248,7 @@ func cmdMeasure(stdout io.Writer) error {
 	row := fmt.Sprintf("%%-7s  %%-%ds  %%-9s  %%s\n", w)
 	fmt.Fprintf(stdout, row, "PID", "AVD", "MEMORY", "SOURCE")
 	for _, p := range ps {
-		fmt.Fprintf(stdout, row, fmt.Sprint(p.PID), p.AVD, measure.Human(p.Bytes), p.Source)
+		fmt.Fprintf(stdout, row, fmt.Sprint(p.PID), p.AVD, p.Memory(), p.Source)
 	}
 	return nil
 }

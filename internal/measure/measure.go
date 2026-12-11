@@ -38,20 +38,45 @@ func avdFromArgs(fields []string) string {
 }
 
 // ParsePS parses `ps -axo pid=,args=` into emulator PIDs and AVD names.
+// The executable path may contain spaces (an SDK under "/Users/John Doe"),
+// so it is located by its qemu-system- basename instead of by field.
 func ParsePS(out string) []Process {
 	var ps []Process
 	for _, l := range strings.Split(out, "\n") {
-		f := strings.Fields(l)
-		if len(f) < 2 || !isEmulator(f[1]) {
+		pidStr, rest, ok := strings.Cut(strings.TrimSpace(l), " ")
+		if !ok {
 			continue
 		}
-		pid, err := strconv.Atoi(f[0])
+		rest = strings.TrimSpace(rest)
+		i := strings.Index(rest, "qemu-system-")
+		if i < 0 || (i > 0 && rest[i-1] != '/') {
+			continue
+		}
+		end := strings.IndexByte(rest[i:], ' ')
+		var args []string
+		if end >= 0 {
+			args = strings.Fields(rest[i+end:])
+		}
+		// Everything before the basename must be the path, not an earlier argument.
+		if strings.Contains(rest[:i], " -") {
+			continue
+		}
+		pid, err := strconv.Atoi(pidStr)
 		if err != nil {
 			continue
 		}
-		ps = append(ps, Process{PID: pid, AVD: avdFromArgs(f[2:])})
+		ps = append(ps, Process{PID: pid, AVD: avdFromArgs(args)})
 	}
 	return ps
+}
+
+// Memory is the MEMORY column: the reading, or "unavailable" when no
+// source could measure the process.
+func (p Process) Memory() string {
+	if p.Source == "" {
+		return "unavailable"
+	}
+	return Human(p.Bytes)
 }
 
 var footprintLine = regexp.MustCompile(`(?m)^\s*phys_footprint:\s*([\d.]+)\s*([KMGT]?B)\b`)

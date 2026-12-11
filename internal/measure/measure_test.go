@@ -14,6 +14,14 @@ func TestParsePSFindsEmulatorsAndAVD(t *testing.T) {
 	}
 }
 
+func TestParsePSHandlesSpacesInSDKPath(t *testing.T) {
+	out := "  777 /Users/John Doe/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_8 -port 5554\n"
+	ps := ParsePS(out)
+	if len(ps) != 1 || ps[0].PID != 777 || ps[0].AVD != "Pixel_8" {
+		t.Fatalf("got %+v", ps)
+	}
+}
+
 func TestParseFootprint(t *testing.T) {
 	out := "    Footprint: 2215 MB\n    phys_footprint: 4720 MB\n    phys_footprint_peak: 4720 MB\n"
 	b, ok := ParseFootprint(out)
@@ -41,6 +49,15 @@ func TestParseCim(t *testing.T) {
 	ps := ParseCim(out)
 	if len(ps) != 1 || ps[0].PID != 4242 || ps[0].AVD != "Pixel_8" || ps[0].Bytes != 4<<30 || ps[0].Source != "working set" {
 		t.Fatalf("got %+v", ps)
+	}
+}
+
+func TestMemoryColumnMarksMissingReading(t *testing.T) {
+	if got := (Process{}).Memory(); got != "unavailable" {
+		t.Fatalf("got %q", got)
+	}
+	if got := (Process{Bytes: 512 << 20, Source: "rss"}).Memory(); got != "512 MB" {
+		t.Fatalf("got %q", got)
 	}
 }
 
