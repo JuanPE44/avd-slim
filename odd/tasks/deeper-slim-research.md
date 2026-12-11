@@ -49,3 +49,31 @@ simslim (iOS) goes 4.0 GB -> 0.9 GB. Status: analysis done, experiments pending.
 Open question for the product: launch flags (-lowram, -gpu, -memory) cannot be
 set from config.ini, so avd-slim may need a `boot` command or a documented
 flag set. Realistic target guess, unmeasured: 2-2.5 GB.
+
+## Experiment results (cold boot, 90 s settle, no app open, `footprint` phys_footprint)
+
+| Run | Flags | Real guest RAM | Host |
+|---|---|---|---|
+| base | -gpu auto, cfg 2048 | 2560 | 4747 MB |
+| cfg-1536 | -gpu auto, cfg 1536 | 2560 | 4603 MB |
+| flag-mem-1536 | -gpu auto -memory 1536 | 2560 | 4655 MB |
+| lowram-2048 | -gpu auto -lowram | 2048 | 4101 MB |
+| lowram-1536 | -gpu auto -memory 1536 -lowram, cfg 1536 | 1536 | 3301 MB |
+| gpu-host | -gpu host | 2560 | 4512 MB |
+| gpu-swiftshader | -gpu swiftshader_indirect | 2560 | 4669 MB |
+| combo | -gpu host -memory 1536 -lowram, cfg 2048 | 1536 | 3210 MB |
+
+- The emulator enforces a 2560 MB floor for this image ("Increasing RAM size to
+  2560MB"), whatever config.ini or -memory say. So `tune --ram 2048` really
+  yields 2560. `-lowram` removes the floor ("Removing any lower bound of RAM
+  size"); ro.config.low_ram stays empty in the guest.
+- With -lowram, `-memory 1536` alone is enough (config.ini stayed at 2048).
+- ~1.6 MB of host footprint per MB of guest RAM (2048 -> 1536 saved 800 MB).
+- -gpu auto resolves to lavapipe here; -gpu host saves ~235 MB at 2560 and
+  ~90 MB at 1536.
+- Combo at 1536: guest MemAvailable 444 MB idle. With the Expo dev launcher of
+  com.chabit.crm.development open (am start; no Metro bundle loaded):
+  avail 309 MB, swap used 792 MB, no lmkd kills, host 3159 MB.
+  `monkey -p` did not launch the app; `am start -n` did.
+- `gentle-device list` shows an emulator booted outside Gentle Shell as running.
+- Not tested: 1280/1024 MB, a real Metro bundle under 1536, AOSP/ATD images.
