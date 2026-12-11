@@ -25,6 +25,16 @@ host, measured with `avd-slim measure` after boot settled:
 | Background Google apps | running | 18 disabled |
 | **Host memory (phys_footprint)** | **8.01 GB** | **4.73 GB** |
 
+Starting that slim AVD with `avd-slim boot` instead of the plain emulator
+takes it further (cold boot, 90 s settle, no app open):
+
+| Start | Real guest RAM | Host memory |
+|---|---|---|
+| `emulator -gpu auto` (config asks for 2048 MB) | 2560 MB | 4.64 GB |
+| `avd-slim boot --ram 2048 --gpu auto` | 2048 MB | 4.00 GB |
+| `avd-slim boot --gpu auto` | 1536 MB | 3.22 GB |
+| `avd-slim boot` (1536 MB, `-gpu host`) | 1536 MB | **3.13 GB** |
+
 Your numbers will vary with the system image, the GPU mode, and what your app
 does.
 
@@ -49,6 +59,7 @@ avd-slim tune Pixel_8           # lighter hardware profile (AVD must be off)
 avd-slim tune Pixel_8 --ram 3072 --cores 4   # pick your own values
 avd-slim tune Pixel_8 --dry-run # show the changes, write nothing
 avd-slim restore Pixel_8        # back to the original config.ini
+avd-slim boot Pixel_8           # start it with 1536 MB of guest RAM
 
 # boot the emulator, then:
 avd-slim categories             # what debloat can turn off
@@ -81,6 +92,44 @@ emulator only reads `config.ini` at boot.
 After you change the RAM, the old Quick Boot snapshot (`snapshots/` in the AVD
 folder, often several GB) can no longer be loaded. You can delete it to get the
 disk space back.
+
+### boot
+
+The emulator enforces its own minimum guest RAM (2560 MB on Android 14
+images). A smaller `hw.ramSize` or `-memory` is raised back up, with only an
+"Increasing RAM size" line in the log. So `tune --ram 2048` alone gives you a
+2560 MB guest.
+
+`boot` starts the emulator with `-lowram`, which lifts that minimum, plus
+`-memory` and `-gpu host`:
+
+```sh
+avd-slim boot Pixel_8                    # 1536 MB, -gpu host
+avd-slim boot Pixel_8 --ram 2048         # more headroom for heavy apps
+avd-slim boot Pixel_8 --headless --port 5554
+avd-slim boot Pixel_8 -- -wipe-data      # anything after -- goes to the emulator
+avd-slim boot Pixel_8 --dry-run          # print the emulator command
+```
+
+It runs in the foreground, like `emulator` itself; stop it with Ctrl-C or
+`adb emu kill`. Each MB of guest RAM cost about 1.6 MB of host memory in our
+measurements, which is why this is the biggest saving.
+
+| Flag | Default | Emulator flag |
+|---|---|---|
+| `--ram` | 1536 | `-memory`, with `-lowram` |
+| `--gpu` | `host` | `-gpu`. `auto` picked software rendering on our Mac and cost ~100-235 MB more. Use `swiftshader_indirect` on machines without a GPU |
+| `--headless` | off | `-no-window` |
+| `--port` | emulator's choice | `-port` |
+
+`-no-boot-anim` and `-no-audio` are always passed.
+
+With 1536 MB and Google Play Services, Android has about 450 MB available
+after boot and leans on its compressed swap. If your app gets killed or the
+UI stutters, raise `--ram`.
+
+These are launch flags, so they only apply when the emulator is started this
+way. Android Studio's Device Manager and other launchers use their own.
 
 ### debloat
 
@@ -119,6 +168,8 @@ task manager shows:
 
 - Less RAM: very heavy apps, or many apps open at once, may get killed sooner.
   Go back up with `--ram 3072` if you see it.
+- `boot` turns sound off and uses 1536 MB, which is tight next to Google Play
+  Services.
 - A smaller screen: layouts are tested at 720×1600 @320 instead of a 1080p
   phone. Use `--width/--height/--density` for the device you care about.
 - Cold boot is slower to start than Quick Boot (roughly 20–40 s instead of a

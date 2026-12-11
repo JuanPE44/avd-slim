@@ -14,6 +14,9 @@ import (
 // so every command is exercised end to end through the real CLI.
 func TestMain(m *testing.M) {
 	if os.Getenv("AVD_SLIM_FAKE_ADB") == "1" {
+		if len(os.Args) > 1 && os.Args[1] == "-avd" {
+			os.Exit(fakeEmulator(os.Args[1:]))
+		}
 		os.Exit(fakeADB(os.Args[1:]))
 	}
 	os.Exit(m.Run())

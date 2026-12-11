@@ -26,6 +26,13 @@ Usage:
       --snapshot-boot   keep Quick Boot snapshots instead of cold boot
       --dry-run         print the changes without writing them
   avd-slim restore <avd>             put the original config.ini back
+  avd-slim boot <avd> [flags] [-- emulator args]
+                                     start the emulator with a small guest RAM
+      --ram MB          guest RAM, below the emulator's own minimum (default 1536)
+      --gpu MODE        emulator -gpu mode (default host)
+      --headless        no window (-no-window)
+      --port N          console port (default: the emulator picks one)
+      --dry-run         print the emulator command without running it
   avd-slim categories                apps debloat can turn off, by category
   avd-slim debloat [flags]           disable those apps on a running emulator
       --serial S        emulator to use (default: the only one running)
@@ -36,6 +43,8 @@ Usage:
   avd-slim help                      this text
 
 The first tune saves config.ini.avd-slim.bak next to config.ini; restore uses it.
+boot runs the emulator in the foreground with -lowram, which lifts the minimum
+RAM the emulator otherwise enforces (2560 MB on Android 14 images).
 debloat only touches the packages listed by "avd-slim categories"; rebloat reverts them.
 `
 
@@ -64,6 +73,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = cmdTune(args[1:], stdout, stderr)
 	case "restore":
 		err = cmdRestore(args[1:], stdout, stderr)
+	case "boot":
+		err = cmdBoot(args[1:], stdout, stderr)
 	case "categories":
 		err = cmdCategories(stdout)
 	case "measure":
@@ -229,6 +240,9 @@ func cmdTune(args []string, stdout, stderr io.Writer) error {
 		if c.Key == "hw.ramSize" && !p.ColdBoot {
 			fmt.Fprintln(stdout, "note: the existing Quick Boot snapshot no longer matches the RAM size; the next boot is a cold boot")
 		}
+	}
+	if p.RAMMB < emulatorRAMFloorMB {
+		fmt.Fprintf(stdout, "note: the emulator raises RAM below its own minimum (%d MB on Android 14 images) back up; `avd-slim boot %s` lifts that minimum\n", emulatorRAMFloorMB, d.Name)
 	}
 	return nil
 }

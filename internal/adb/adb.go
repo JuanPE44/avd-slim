@@ -65,6 +65,28 @@ func Path(getenv func(string) string) (string, error) {
 	return "", fmt.Errorf("adb not found: install Android SDK platform-tools, set ANDROID_HOME, or put adb on PATH")
 }
 
+// EmulatorPath returns the emulator launcher: AVD_SLIM_EMULATOR, the SDK's
+// emulator directory, then PATH.
+func EmulatorPath(getenv func(string) string) (string, error) {
+	if p := getenv("AVD_SLIM_EMULATOR"); p != "" {
+		return p, nil
+	}
+	exe := "emulator"
+	if runtime.GOOS == "windows" {
+		exe = "emulator.exe"
+	}
+	if sdk := SDKRoot(getenv); sdk != "" {
+		p := filepath.Join(sdk, "emulator", exe)
+		if _, err := os.Stat(p); err == nil {
+			return p, nil
+		}
+	}
+	if p, err := exec.LookPath(exe); err == nil {
+		return p, nil
+	}
+	return "", fmt.Errorf("emulator not found: install the Android Emulator from the SDK, set ANDROID_HOME, or put emulator on PATH")
+}
+
 // Client runs adb commands.
 type Client struct {
 	Bin string
