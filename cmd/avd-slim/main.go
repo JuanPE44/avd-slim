@@ -10,6 +10,7 @@ import (
 
 	"github.com/JuanPE44/avd-slim/internal/adb"
 	"github.com/JuanPE44/avd-slim/internal/avd"
+	"github.com/JuanPE44/avd-slim/internal/measure"
 )
 
 const usage = `avd-slim: cut the memory an Android emulator uses
@@ -31,6 +32,7 @@ Usage:
       --except a,b      keep these categories enabled
       --dry-run         print what would be disabled
   avd-slim rebloat [--serial S]      enable every app debloat manages again
+  avd-slim measure                   host memory of each running emulator
   avd-slim help                      this text
 
 The first tune saves config.ini.avd-slim.bak next to config.ini; restore uses it.
@@ -64,6 +66,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = cmdRestore(args[1:], stdout, stderr)
 	case "categories":
 		err = cmdCategories(stdout)
+	case "measure":
+		err = cmdMeasure(stdout)
 	case "debloat":
 		err = cmdDebloat(args[1:], stdout)
 	case "rebloat":
@@ -225,6 +229,26 @@ func cmdTune(args []string, stdout, stderr io.Writer) error {
 		if c.Key == "hw.ramSize" && !p.ColdBoot {
 			fmt.Fprintln(stdout, "note: the existing Quick Boot snapshot no longer matches the RAM size; the next boot is a cold boot")
 		}
+	}
+	return nil
+}
+
+func cmdMeasure(stdout io.Writer) error {
+	ps, err := measure.Emulators()
+	if err != nil {
+		return err
+	}
+	if len(ps) == 0 {
+		return fmt.Errorf("no running emulator process found")
+	}
+	w := 3
+	for _, p := range ps {
+		w = max(w, len(p.AVD))
+	}
+	row := fmt.Sprintf("%%-7s  %%-%ds  %%-9s  %%s\n", w)
+	fmt.Fprintf(stdout, row, "PID", "AVD", "MEMORY", "SOURCE")
+	for _, p := range ps {
+		fmt.Fprintf(stdout, row, fmt.Sprint(p.PID), p.AVD, measure.Human(p.Bytes), p.Source)
 	}
 	return nil
 }
