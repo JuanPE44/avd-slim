@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 )
@@ -111,5 +112,6 @@ func (c Client) Emulators() ([]Emulator, error) {
 		first, _, _ := strings.Cut(name, "\n")
 		emus = append(emus, Emulator{Serial: f[0], AVD: strings.TrimSpace(first)})
 	}
+	sort.Slice(emus, func(i, j int) bool { return emus[i].Serial < emus[j].Serial })
 	return emus, nil
 }

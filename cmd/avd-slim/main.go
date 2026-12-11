@@ -25,9 +25,16 @@ Usage:
       --snapshot-boot   keep Quick Boot snapshots instead of cold boot
       --dry-run         print the changes without writing them
   avd-slim restore <avd>             put the original config.ini back
+  avd-slim categories                apps debloat can turn off, by category
+  avd-slim debloat [flags]           disable those apps on a running emulator
+      --serial S        emulator to use (default: the only one running)
+      --except a,b      keep these categories enabled
+      --dry-run         print what would be disabled
+  avd-slim rebloat [--serial S]      enable every app debloat manages again
   avd-slim help                      this text
 
 The first tune saves config.ini.avd-slim.bak next to config.ini; restore uses it.
+debloat only touches the packages listed by "avd-slim categories"; rebloat reverts them.
 `
 
 // usageError is a mistake in the command line: exit code 2.
@@ -55,6 +62,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = cmdTune(args[1:], stdout, stderr)
 	case "restore":
 		err = cmdRestore(args[1:], stdout, stderr)
+	case "categories":
+		err = cmdCategories(stdout)
+	case "debloat":
+		err = cmdDebloat(args[1:], stdout)
+	case "rebloat":
+		err = cmdRebloat(args[1:], stdout)
 	default:
 		err = usageError{fmt.Sprintf("unknown command %q (run `avd-slim help`)", args[0])}
 	}
