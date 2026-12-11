@@ -31,7 +31,7 @@ Usage:
       --ram MB          guest RAM, below the emulator's own minimum (default 1536)
       --gpu MODE        emulator -gpu mode (default host)
       --headless        no window (-no-window)
-      --port N          console port (default: the emulator picks one)
+      --port N          console port, 5554-5682 (default: the emulator picks one)
       --dry-run         print the emulator command without running it
   avd-slim categories                apps debloat can turn off, by category
   avd-slim debloat [flags]           disable those apps on a running emulator

@@ -18,9 +18,15 @@ func fakeEmulator(args []string) int {
 		f.Close()
 	}
 	fmt.Println("fake emulator up")
+	if os.Getenv("FAKE_EMU_EXIT") == "signal" && fakeEmuSignal != nil {
+		fakeEmuSignal()
+	}
 	code, _ := strconv.Atoi(os.Getenv("FAKE_EMU_EXIT"))
 	return code
 }
+
+// fakeEmuSignal makes the fake emulator die from a signal; set on Unix only.
+var fakeEmuSignal func()
 
 // bootEnv adds a fake emulator to the usual test environment.
 func bootEnv(t *testing.T) (e *env, self, emuLog string) {
@@ -124,5 +130,18 @@ func TestTuneWarnsAboutEmulatorRAMFloor(t *testing.T) {
 	_, out, _ = e2.run("tune", "redmi13", "--ram", "3072")
 	if strings.Contains(out, "note: the emulator raises RAM") {
 		t.Fatalf("note printed for RAM above the floor: %q", out)
+	}
+}
+
+func TestBootRejectsPortOutOfRange(t *testing.T) {
+	for _, port := range []string{"0", "-1", "99999"} {
+		e, _, log := bootEnv(t)
+		code, out, errOut := e.run("boot", "redmi13", "--port", port)
+		if code != 2 || out != "" || errOut != "avd-slim: --port must be between 5554 and 5682\n" {
+			t.Fatalf("port %s: code=%d stdout=%q stderr=%q", port, code, out, errOut)
+		}
+		if calls := emuCalls(t, log); calls != "" {
+			t.Fatalf("port %s: rejected boot started the emulator: %q", port, calls)
+		}
 	}
 }

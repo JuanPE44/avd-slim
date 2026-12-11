@@ -89,6 +89,9 @@ runs keep that copy, so `restore` always goes back to what you had before
 avd-slim. Both commands refuse to touch an AVD that is running, because the
 emulator only reads `config.ini` at boot.
 
+When the RAM you ask for is below 2560 MB, `tune` ends with a note pointing
+at `boot`, because the plain emulator would raise it back (see below).
+
 After you change the RAM, the old Quick Boot snapshot (`snapshots/` in the AVD
 folder, often several GB) can no longer be loaded. You can delete it to get the
 disk space back.
@@ -112,7 +115,8 @@ avd-slim boot Pixel_8 --dry-run          # print the emulator command
 ```
 
 It runs in the foreground, like `emulator` itself; stop it with Ctrl-C or
-`adb emu kill`. Each MB of guest RAM cost about 1.6 MB of host memory in our
+`adb emu kill`. If a signal kills the emulator, `boot` names it
+(`emulator stopped: signal: killed`) and exits 1. Each MB of guest RAM cost about 1.6 MB of host memory in our
 measurements, which is why this is the biggest saving.
 
 | Flag | Default | Emulator flag |
@@ -120,7 +124,7 @@ measurements, which is why this is the biggest saving.
 | `--ram` | 1536 | `-memory`, with `-lowram` |
 | `--gpu` | `host` | `-gpu`. `auto` picked software rendering on our Mac and cost ~100-235 MB more. Use `swiftshader_indirect` on machines without a GPU |
 | `--headless` | off | `-no-window` |
-| `--port` | emulator's choice | `-port` |
+| `--port` | emulator's choice | `-port`, 5554 to 5682 |
 
 `-no-boot-anim` and `-no-audio` are always passed.
 

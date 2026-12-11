@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +18,20 @@ import (
 // images unless it is started with -lowram.
 const emulatorRAMFloorMB = 2560
 
+const (
+	// defaultBootRAMMB is the smallest guest RAM we measured as usable on an
+	// Android 14 image with Google Play Services (about 450 MB available
+	// after boot). Smaller sizes are untested there.
+	defaultBootRAMMB = 1536
+	// minBootRAMMB and maxBootRAMMB only reject typos; they are not
+	// emulator limits.
+	minBootRAMMB = 512
+	maxBootRAMMB = 16384
+	// The emulator accepts console ports in this range.
+	minConsolePort = 5554
+	maxConsolePort = 5682
+)
+
 // cmdBoot starts the emulator in the foreground with the launch flags that
 // config.ini cannot express: -lowram lifts the emulator's RAM minimum so
 // -memory is honored, and -gpu host avoids software rendering.
@@ -29,7 +44,7 @@ func cmdBoot(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	fs := newFlagSet("boot")
-	ram := fs.Int("ram", 1536, "")
+	ram := fs.Int("ram", defaultBootRAMMB, "")
 	gpu := fs.String("gpu", "host", "")
 	headless := fs.Bool("headless", false, "")
 	port := fs.Int("port", 0, "")
@@ -38,8 +53,13 @@ func cmdBoot(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if *ram < 512 || *ram > 16384 {
-		return usageError{"--ram must be between 512 and 16384 MB"}
+	if *ram < minBootRAMMB || *ram > maxBootRAMMB {
+		return usageError{fmt.Sprintf("--ram must be between %d and %d MB", minBootRAMMB, maxBootRAMMB)}
+	}
+	portSet := false
+	fs.Visit(func(f *flag.Flag) { portSet = portSet || f.Name == "port" })
+	if portSet && (*port < minConsolePort || *port > maxConsolePort) {
+		return usageError{fmt.Sprintf("--port must be between %d and %d", minConsolePort, maxConsolePort)}
 	}
 	d, err := oneAVD(pos, "boot")
 	if err != nil {
@@ -53,7 +73,7 @@ func cmdBoot(args []string, stdout, stderr io.Writer) error {
 	if *headless {
 		emuArgs = append(emuArgs, "-no-window")
 	}
-	if *port != 0 {
+	if portSet {
 		emuArgs = append(emuArgs, "-port", strconv.Itoa(*port))
 	}
 	emuArgs = append(emuArgs, extra...)
@@ -69,6 +89,10 @@ func cmdBoot(args []string, stdout, stderr io.Writer) error {
 	err = cmd.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
+		if exit.ExitCode() < 0 {
+			// Killed by a signal (Ctrl-C, an OOM kill): name it.
+			return fmt.Errorf("emulator stopped: %s", exit.ProcessState)
+		}
 		return fmt.Errorf("emulator exited with status %d", exit.ExitCode())
 	}
 	return err
