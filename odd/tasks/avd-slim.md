@@ -13,10 +13,10 @@ a reversible debloat of background Google apps, and a before/after measurement.
 
 ## Tasks
 
-- T1 [S1,S2,S5.1] AVD config: list, tune (backup + skin.name), restore — inline — commit: pending
-- T2 [S5.2] debloat categories, `debloat` / `rebloat` via adb — inline — commit: pending
-- T3 [S3,S5.3] measure emulator process memory on macOS/Linux/Windows — inline — commit: pending
-- T4 [S1,S3] README, LICENSE, CI (go test on 3 OSes) and release builds — inline — commit: pending
+- T1 [S1,S2,S5.1] AVD config: list, tune (backup + skin.name), restore — inline — commit: e4ce35e
+- T2 [S5.2] debloat categories, `debloat` / `rebloat` via adb — inline — commit: b6ecd24
+- T3 [S3,S5.3] measure emulator process memory on macOS/Linux/Windows — inline — commit: 71a54b3
+- T4 [S1,S3] README, LICENSE, CI (go test on 3 OSes) and release builds — inline — commit: this docs commit
 - T5 [S4] create github.com/JuanPE44/avd-slim and push — inline — commit: n/a
 
 ## Log
