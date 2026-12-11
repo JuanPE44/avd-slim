@@ -77,3 +77,38 @@ flag set. Realistic target guess, unmeasured: 2-2.5 GB.
   `monkey -p` did not launch the app; `am start -n` did.
 - `gentle-device list` shows an emulator booted outside Gentle Shell as running.
 - Not tested: 1280/1024 MB, a real Metro bundle under 1536, AOSP/ATD images.
+
+## ATD image results (booted through `avd-slim boot --headless`, 90 s settle, no app open)
+
+AVDs: `avdmanager create avd -d pixel_5`, then `avd-slim tune` (720x1600@320, 2 cores).
+
+| Image (android-34, arm64) | Guest RAM | Guest MemAvailable | Processes | Host |
+|---|---|---|---|---|
+| google_apis (redmi13), plain emulator | 2560 | 1248 MB | 319 | 4747 MB |
+| google_apis (redmi13) | 1536 | 444 MB | 311 | 3210 MB |
+| aosp_atd | 1536 | 717 MB | 264 | 3100 MB |
+| google_atd | 1536 | 725 MB | 279 | 3162 MB |
+| aosp_atd | 1024 | 330 MB | 267 | 1813 MB |
+| google_atd | 1024 | 339 MB | 288 | 2057 MB |
+
+- At equal guest RAM the image barely changes the host footprint; it changes
+  the headroom inside the guest, which is what allows 1024 MB.
+- google_atd ships com.google.android.gms; aosp_atd does not.
+- google_atd at 1024 MB with com.chabit.crm.development (355 MB APK pulled
+  from redmi13, install-multiple, am start): Expo dev launcher on top, no lmkd
+  kills, guest avail 222-229 MB, swap used 353 MB, host 2209-2330 MB.
+- ATD images boot with debug.hwui.drawing_enabled=0: screencap is all black.
+  After `adb shell setprop debug.hwui.drawing_enabled true` and restarting the
+  app, the UI renders (screenshot checked). Not persistent across reboots;
+  processes started before the setprop (launcher, SystemUI) were not checked.
+- Each ATD image is ~8.1 GB on disk. The internal disk (8 GB free) could not
+  hold the download ("No space left on device"), so both were installed with
+  `sdkmanager --sdk_root=/Volumes/Kingston/Android/sdk-atd` and symlinked into
+  ~/Library/Android/sdk/system-images/android-34/.
+- Not tested: google_apis below 1536, a real Metro bundle on any of them,
+  `-prop debug.hwui.drawing_enabled=true` at boot, ATD below 1024.
+
+## Native review
+
+- 64b5951 (boot): approved, lineage review-8574ab1e6724d394. Advisory findings
+  on --port validation, signal exit message and RAM constants fixed in f0def18.
